@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SuaraKu — Text to Speech</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --surface2: #1a1a26;
+      --border: rgba(255,255,255,0.08);
+      --border-hover: rgba(255,255,255,0.15);
+      --accent: #7c6ef5;
+      --accent2: #a78bfa;
+      --accent-glow: rgba(124,110,245,0.25);
+      --text: #f0f0fa;
+      --text-muted: #8080a0;
+      --text-dim: #4a4a6a;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --radius: 14px;
+      --radius-lg: 20px;
+    }
+
+    html { font-size: 16px; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Sora', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(124,110,245,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,110,245,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      padding: 3rem 0 2.5rem;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 1rem;
+    }
+
+    .logo-icon {
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .logo-icon svg { width: 24px; height: 24px; fill: white; }
+
+    .logo-text {
+      font-size: 1.6rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--accent2), #c4b5fd);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .tagline {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 300;
+      letter-spacing: 0.05em;
+    }
+
+    /* Sound waves animation */
+    .wave-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 40px;
+      margin: 1.5rem 0;
+    }
+
+    .wave-bar {
+      width: 4px;
+      background: var(--accent);
+      border-radius: 4px;
+      animation: wave 1.2s ease-in-out infinite;
+      opacity: 0.3;
+    }
+
+    .wave-bar:nth-child(1) { height: 12px; animation-delay: 0s; }
+    .wave-bar:nth-child(2) { height: 20px; animation-delay: 0.1s; }
+    .wave-bar:nth-child(3) { height: 30px; animation-delay: 0.2s; }
+    .wave-bar:nth-child(4) { height: 38px; animation-delay: 0.3s; }
+    .wave-bar:nth-child(5) { height: 28px; animation-delay: 0.4s; }
+    .wave-bar:nth-child(6) { height: 18px; animation-delay: 0.5s; }
+    .wave-bar:nth-child(7) { height: 10px; animation-delay: 0.6s; }
+
+    @keyframes wave {
+      0%, 100% { transform: scaleY(1); opacity: 0.3; }
+      50% { transform: scaleY(1.6); opacity: 1; }
+    }
+
+    .wave-container.active .wave-bar { opacity: 1; animation-play-state: running; }
+    .wave-container:not(.active) .wave-bar { animation-play-state: paused; opacity: 0.15; }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      margin-bottom: 1rem;
+      transition: border-color 0.2s;
+    }
+
+    .card:hover { border-color: var(--border-hover); }
+
+    .card-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 1rem;
+    }
+
+    /* Textarea */
+    .textarea-wrapper { position: relative; }
+
+    textarea {
+      width: 100%;
+      min-height: 200px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: 'Sora', sans-serif;
+      font-size: 1rem;
+      line-height: 1.7;
+      padding: 1rem 1.25rem;
+      resize: vertical;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    textarea::placeholder { color: var(--text-dim); }
+
+    .char-count {
+      position: absolute;
+      bottom: 10px;
+      right: 14px;
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+      pointer-events: none;
+    }
+
+    .char-count.warn { color: var(--amber); }
+    .char-count.over { color: var(--red); }
+
+    /* Quick paste buttons */
+    .quick-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 0.75rem;
+    }
+
+    .quick-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-family: 'Sora', sans-serif;
+      font-size: 0.78rem;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .quick-btn:hover {
+      background: var(--surface);
+      border-color: var(--accent);
+      color: var(--accent2);
+    }
+
+    .quick-btn svg { width: 14px; height: 14px; }
+
+    /* Settings grid */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    @media (max-width: 520px) {
+      .settings-grid { grid-template-columns: 1fr; }
+    }
+
+    .setting-item label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .setting-item select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'Sora', sans-serif;
+      font-size: 0.88rem;
+      padding: 8px 12px;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.2s;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238080a0' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+
+    .setting-item select:focus { border-color: var(--accent); }
+
+    /* Slider */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slider-row input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      background: var(--surface2);
+      border-radius: 4px;
+      height: 6px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .slider-row input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      background: var(--accent);
+      border-radius: 50%;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .slider-row input[type="range"]::-webkit-slider-thumb:hover {
+      background: var(--accent2);
+      transform: scale(1.15);
+    }
+
+    .slider-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--accent2);
+      min-width: 36px;
+      text-align: right;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'Sora', sans-serif;
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 12px 22px;
+      border-radius: 12px;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      outline: none;
+    }
+
+    .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 4px 20px rgba(124,110,245,0.35);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent2);
+      box-shadow: 0 4px 28px rgba(124,110,245,0.5);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active { transform: translateY(0); }
+
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--border-hover);
+      color: var(--text);
+    }
+
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .btn-danger {
+      background: rgba(248,113,113,0.12);
+      color: var(--red);
+      border: 1px solid rgba(248,113,113,0.2);
+    }
+
+    .btn-danger:hover { background: rgba(248,113,113,0.2); }
+
+    /* Status bar */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.85rem;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      flex-shrink: 0;
+    }
+
+    .status-dot.idle { background: var(--text-dim); }
+    .status-dot.speaking { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 1s ease-in-out infinite; }
+    .status-dot.paused { background: var(--amber); }
+    .status-dot.error { background: var(--red); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .status-text { color: var(--text-muted); flex: 1; }
+
+    /* Progress */
+    .progress-wrap {
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 0.75rem 0;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 4px;
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    /* History */
+    .history-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .history-item:hover { border-color: var(--accent); }
+
+    .history-preview {
+      flex: 1;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-time {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+      flex-shrink: 0;
+    }
+
+    .history-play {
+      background: none;
+      border: none;
+      color: var(--accent);
+      cursor: pointer;
+      padding: 2px;
+      flex-shrink: 0;
+      opacity: 0.6;
+      transition: opacity 0.2s;
+    }
+
+    .history-play:hover { opacity: 1; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.875rem;
+      padding: 12px 20px;
+      border-radius: 12px;
+      z-index: 999;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    .empty-history {
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      padding: 1.5rem 0;
+    }
+
+    /* Highlight text */
+    .highlight-word {
+      background: rgba(124,110,245,0.3);
+      border-radius: 3px;
+      padding: 0 2px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 3a9 9 0 0 1 9 9v7a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h1V12a7 7 0 0 0-14 0v2h1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-7a9 9 0 0 1 9-9z"/>
+        </svg>
+      </div>
+      <span class="logo-text">SuaraKu</span>
+    </div>
+    <p class="tagline">Ubah teks menjadi suara dengan mudah</p>
+
+    <div class="wave-container" id="waveContainer">
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+    </div>
+  </header>
+
+  <!-- Main Input -->
+  <div class="card">
+    <div class="card-title">✍️ Teks yang ingin dibacakan</div>
+    <div class="textarea-wrapper">
+      <textarea
+        id="textInput"
+        placeholder="Tulis atau tempel teks di sini... Teks ini akan diubah menjadi suara."
+        maxlength="5000"
+      ></textarea>
+      <span class="char-count" id="charCount">0 / 5000</span>
+    </div>
+    <div class="quick-btns">
+      <button class="quick-btn" onclick="pasteFromClipboard()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+        Tempel dari Clipboard
+      </button>
+      <button class="quick-btn" onclick="clearText()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        Hapus
+      </button>
+      <button class="quick-btn" onclick="loadSample()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14,2 14,8 20,8"/></svg>
+        Contoh Teks
+      </button>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="card">
+    <div class="card-title">⚙️ Pengaturan Suara</div>
+    <div class="settings-grid">
+      <div class="setting-item">
+        <label>Suara / Bahasa</label>
+        <select id="voiceSelect">
+          <option value="">Memuat suara...</option>
+        </select>
+      </div>
+      <div class="setting-item">
+        <label>Kecepatan bicara</label>
+        <div class="slider-row">
+          <input type="range" id="rateSlider" min="0.5" max="2" step="0.1" value="1">
+          <span class="slider-val" id="rateVal">1.0x</span>
+        </div>
+      </div>
+      <div class="setting-item">
+        <label>Nada suara (Pitch)</label>
+        <div class="slider-row">
+          <input type="range" id="pitchSlider" min="0.5" max="2" step="0.1" value="1">
+          <span class="slider-val" id="pitchVal">1.0</span>
+        </div>
+      </div>
+      <div class="setting-item">
+        <label>Volume</label>
+        <div class="slider-row">
+          <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="1">
+          <span class="slider-val" id="volumeVal">100%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="card">
+    <div class="card-title">🎮 Kontrol Pemutaran</div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="status-bar" style="margin-bottom: 1rem;">
+      <div class="status-dot idle" id="statusDot"></div>
+      <span class="status-text" id="statusText">Siap — Tulis teks lalu tekan Mulai Bicara</span>
+    </div>
+    <div class="controls">
+      <button class="btn btn-primary" id="btnSpeak" onclick="startSpeech()">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+        Mulai Bicara
+      </button>
+      <button class="btn btn-secondary" id="btnPause" onclick="pauseResume()" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg>
+        Jeda
+      </button>
+      <button class="btn btn-danger" id="btnStop" onclick="stopSpeech()" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z"/></svg>
+        Stop
+      </button>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="card">
+    <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">
+      <span>📋 Riwayat Teks</span>
+      <button class="quick-btn" onclick="clearHistory()" style="font-size:0.72rem;padding:4px 10px;">Hapus Semua</button>
+    </div>
+    <div id="historyList">
+      <div class="empty-history">Belum ada riwayat. Mulai bicara untuk menyimpan teks.</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="toastIcon"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+  <span id="toastMsg">Berhasil!</span>
+</div>
+
+<script>
+  const synth = window.speechSynthesis;
+  let voices = [];
+  let utterance = null;
+  let isPaused = false;
+  let isSpeaking = false;
+  let history = JSON.parse(localStorage.getItem('suaraku-history') || '[]');
+
+  // Load voices
+  function loadVoices() {
+    voices = synth.getVoices();
+    const sel = document.getElementById('voiceSelect');
+    sel.innerHTML = '';
+
+    // Sort: Indonesian first
+    const sorted = [...voices].sort((a, b) => {
+      const aID = a.lang.startsWith('id') ? 0 : 1;
+      const bID = b.lang.startsWith('id') ? 0 : 1;
+      return aID - bID || a.name.localeCompare(b.name);
+    });
+
+    sorted.forEach(voice => {
+      const opt = document.createElement('option');
+      opt.value = voice.name;
+      opt.textContent = `${voice.name} (${voice.lang})`;
+      if (voice.lang.startsWith('id')) opt.textContent = '🇮🇩 ' + opt.textContent;
+      sel.appendChild(opt);
+    });
+
+    if (!sorted.length) {
+      sel.innerHTML = '<option>Browser tidak mendukung</option>';
+    }
+  }
+
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+  loadVoices();
+
+  // Char count
+  const textInput = document.getElementById('textInput');
+  const charCount = document.getElementById('charCount');
+
+  textInput.addEventListener('input', () => {
+    const len = textInput.value.length;
+    charCount.textContent = `${len} / 5000`;
+    charCount.className = 'char-count' + (len > 4500 ? ' over' : len > 4000 ? ' warn' : '');
+  });
+
+  // Sliders
+  document.getElementById('rateSlider').addEventListener('input', e => {
+    document.getElementById('rateVal').textContent = parseFloat(e.target.value).toFixed(1) + 'x';
+  });
+
+  document.getElementById('pitchSlider').addEventListener('input', e => {
+    document.getElementById('pitchVal').textContent = parseFloat(e.target.value).toFixed(1);
+  });
+
+  document.getElementById('volumeSlider').addEventListener('input', e => {
+    document.getElementById('volumeVal').textContent = Math.round(e.target.value * 100) + '%';
+  });
+
+  // Speech
+  function setStatus(state, msg) {
+    const dot = document.getElementById('statusDot');
+    const txt = document.getElementById('statusText');
+    dot.className = 'status-dot ' + state;
+    txt.textContent = msg;
+    document.getElementById('waveContainer').classList.toggle('active', state === 'speaking');
+  }
+
+  function startSpeech() {
+    const text = textInput.value.trim();
+    if (!text) { showToast('⚠️ Tulis dulu teksnya ya!', true); return; }
+
+    if (synth.speaking) synth.cancel();
+
+    utterance = new SpeechSynthesisUtterance(text);
+
+    const selVoice = document.getElementById('voiceSelect').value;
+    const voice = voices.find(v => v.name === selVoice);
+    if (voice) utterance.voice = voice;
+
+    utterance.rate = parseFloat(document.getElementById('rateSlider').value);
+    utterance.pitch = parseFloat(document.getElementById('pitchSlider').value);
+    utterance.volume = parseFloat(document.getElementById('volumeSlider').value);
+
+    utterance.onstart = () => {
+      isSpeaking = true;
+      isPaused = false;
+      setStatus('speaking', 'Sedang membaca teks...');
+      document.getElementById('btnSpeak').disabled = true;
+      document.getElementById('btnPause').disabled = false;
+      document.getElementById('btnStop').disabled = false;
+      document.getElementById('progressBar').style.width = '5%';
+    };
+
+    utterance.onend = () => {
+      isSpeaking = false;
+      isPaused = false;
+      setStatus('idle', 'Selesai! ✓');
+      document.getElementById('btnSpeak').disabled = false;
+      document.getElementById('btnPause').disabled = true;
+      document.getElementById('btnStop').disabled = true;
+      document.getElementById('progressBar').style.width = '100%';
+      setTimeout(() => document.getElementById('progressBar').style.width = '0%', 1200);
+      addToHistory(text);
+    };
+
+    utterance.onerror = (e) => {
+      isSpeaking = false;
+      setStatus('error', 'Gagal: ' + e.error);
+      resetButtons();
+    };
+
+    utterance.onboundary = (e) => {
+      if (e.name === 'word') {
+        const pct = Math.min(95, Math.round((e.charIndex / text.length) * 100));
+        document.getElementById('progressBar').style.width = pct + '%';
+      }
+    };
+
+    synth.speak(utterance);
+  }
+
+  function pauseResume() {
+    if (!isSpeaking) return;
+    if (isPaused) {
+      synth.resume();
+      isPaused = false;
+      setStatus('speaking', 'Melanjutkan pembacaan...');
+      document.getElementById('btnPause').innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg> Jeda`;
+    } else {
+      synth.pause();
+      isPaused = true;
+      setStatus('paused', 'Dijeda — klik Lanjutkan untuk melanjutkan');
+      document.getElementById('btnPause').innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M8 5.14v14l11-7-11-7z"/></svg> Lanjutkan`;
+    }
+  }
+
+  function stopSpeech() {
+    synth.cancel();
+    isSpeaking = false;
+    isPaused = false;
+    setStatus('idle', 'Dihentikan.');
+    resetButtons();
+    document.getElementById('progressBar').style.width = '0%';
+  }
+
+  function resetButtons() {
+    document.getElementById('btnSpeak').disabled = false;
+    document.getElementById('btnPause').disabled = true;
+    document.getElementById('btnPause').innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/></svg> Jeda`;
+    document.getElementById('btnStop').disabled = true;
+  }
+
+  // Clipboard
+  async function pasteFromClipboard() {
+    try {
+      const text = await navigator.clipboard.readText();
+      textInput.value = text;
+      textInput.dispatchEvent(new Event('input'));
+      showToast('✅ Teks berhasil ditempel!');
+    } catch {
+      showToast('⚠️ Izin clipboard ditolak. Tempel manual ya (Ctrl+V)', true);
+    }
+  }
+
+  function clearText() {
+    textInput.value = '';
+    textInput.dispatchEvent(new Event('input'));
+  }
+
+  function loadSample() {
+    textInput.value = 'Halo! Saya adalah SuaraKu, aplikasi text to speech buatan kamu. Kamu bisa menempel teks apa saja di sini dan saya akan membacakannya dengan keras. Selamat mencoba!';
+    textInput.dispatchEvent(new Event('input'));
+  }
+
+  // History
+  function addToHistory(text) {
+    const item = { text, time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
+    history.unshift(item);
+    if (history.length > 20) history.pop();
+    localStorage.setItem('suaraku-history', JSON.stringify(history));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = document.getElementById('historyList');
+    if (!history.length) {
+      list.innerHTML = '<div class="empty-history">Belum ada riwayat.</div>';
+      return;
+    }
+    list.innerHTML = history.map((item, i) => `
+      <div class="history-item" onclick="loadHistory(${i})">
+        <span class="history-preview">${escapeHTML(item.text)}</span>
+        <span class="history-time">${item.time}</span>
+        <button class="history-play" onclick="event.stopPropagation(); playHistory(${i})" title="Putar langsung">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+        </button>
+      </div>
+    `).join('');
+  }
+
+  function loadHistory(i) {
+    textInput.value = history[i].text;
+    textInput.dispatchEvent(new Event('input'));
+    showToast('📋 Teks dimuat dari riwayat');
+  }
+
+  function playHistory(i) {
+    textInput.value = history[i].text;
+    textInput.dispatchEvent(new Event('input'));
+    startSpeech();
+  }
+
+  function clearHistory() {
+    history = [];
+    localStorage.removeItem('suaraku-history');
+    renderHistory();
+    showToast('🗑️ Riwayat dihapus');
+  }
+
+  function escapeHTML(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // Toast
+  function showToast(msg, isWarn = false) {
+    const t = document.getElementById('toast');
+    document.getElementById('toastMsg').textContent = msg;
+    t.style.borderColor = isWarn ? 'rgba(251,191,36,0.3)' : 'rgba(52,211,153,0.3)';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  // Init
+  renderHistory();
+
+  // Keyboard shortcut
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey && e.key === 'Enter') startSpeech();
+    if (e.key === 'Escape' && isSpeaking) stopSpeech();
+  });
+</script>
+</body>
+</html>
